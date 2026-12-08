@@ -1,4 +1,4 @@
-name: CI Pipeline
+name: Website CI Pipeline
 
 on:
   push:
@@ -7,8 +7,11 @@ on:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
-  build:
+  build-and-test:
     runs-on: ubuntu-latest
 
     defaults:
@@ -17,10 +20,16 @@ jobs:
 
     steps:
       - name: Checkout source code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
-      - name: Verify project files
+      - name: Verify files
         run: ls -la
 
-      - name: Test pipeline
-        run: echo "CI Pipeline Successful"
+      - name: Build and test website
+        run: bash automation.sh
+
+      - name: Upload website artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: website-build
+          path: jenkins-website/build/
