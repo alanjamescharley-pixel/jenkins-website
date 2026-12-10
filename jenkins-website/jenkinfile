@@ -1,17 +1,68 @@
 pipeline {
     agent any
 
+    triggers {
+        pollSCM('H/2 * * * *')
+    }
+
+    options {
+        disableConcurrentBuilds()
+    }
+
     stages {
-        stage('Build and Test') {
+
+        stage('Verify Files') {
             steps {
-                sh 'bash automation.sh'
+                dir('jenkins-website') {
+                    sh 'ls -la'
+                }
             }
         }
 
-        stage('Archive') {
+        stage('Build and Test') {
             steps {
-                archiveArtifacts artifacts: 'build/index.html'
+                dir('jenkins-website') {
+                    sh 'bash automation.sh'
+                }
             }
+        }
+
+        stage('Archive Artifact') {
+            steps {
+                archiveArtifacts artifacts: 'jenkins-website/build/index.html'
+            }
+        }
+
+        stage('Ansible Syntax Check') {
+            steps {
+                dir('jenkins-website/ansible') {
+                    sh 'ansible-playbook -i inventory.ini ci-deploy.yml --syntax-check'
+                }
+            }
+        }
+
+        stage('Deploy with Ansible') {
+            steps {
+                dir('jenkins-website/ansible') {
+                    sh 'ansible-playbook -i inventory.ini ci-deploy.yml'
+                }
+            }
+        }
+
+        stage('Verify Deployment') {
+            steps {
+                sh 'curl -fsS http://localhost/ansible-website/ | grep "Welcome to DevOps"'
+            }
+        }
+    }
+
+    post {
+        success {
+            echo 'CI/CD deployment successful!'
+        }
+
+        failure {
+            echo 'Pipeline failed. Check console output.'
         }
     }
 }
